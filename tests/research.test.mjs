@@ -59,6 +59,10 @@ test('production gate cannot be enabled by flag on production deployments',()=>{
     assert.equal(sessionActionsEnabled({...env,NODE_ENV:'production',VERCEL_ENV:'preview'}),true);
     assert.equal(sessionActionsEnabled({}),false);
 });
+test('Supabase configuration accepts valid alphanumeric project references',()=>{
+    const url='https://abc123def456ghi789jk.supabase.co';
+    assert.equal(supabaseConfig({SUPABASE_URL:url,SUPABASE_ANON_KEY:'a',SUPABASE_SERVICE_KEY:'s'}).url,url);
+});
 test('Supabase configuration rejects unsafe destinations and missing credentials',()=>{
     assert.deepEqual(supabaseConfig({SUPABASE_URL:config.url,SUPABASE_ANON_KEY:'a',SUPABASE_SERVICE_KEY:'s'}),{url:config.url,anonKey:'a',serviceKey:'s'});
     for(const url of ['http://local.invalid','https://user:password@rqwtphusjztwtlbmkmgf.supabase.co',config.url+'?token=fake','https://production.invalid'])assert.throws(()=>supabaseConfig({SUPABASE_URL:url}),ResearchError);
