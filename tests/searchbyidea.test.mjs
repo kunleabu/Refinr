@@ -68,7 +68,7 @@ test('API preserves response contract, stable IDs, style selection and real cite
         assert.ok(urls.every(u=>['api.openalex.org','api.crossref.org','raw.githubusercontent.com'].includes(u.hostname)));
     } finally {globalThis.fetch=originalFetch;}
 });
-test('anonymous preview returns only five real ranked papers while reporting acquired corpus size and source status',async()=>{
+test('temporary anonymous research access returns the full retrieved batch without the five-paper cap',async()=>{
     const works=Array.from({length:8},(_,i)=>({id:`https://openalex.org/W${i+10}`,doi:`https://doi.org/10.5555/${i}`,title:`Learning evidence ${i}`,publication_year:2020,authorships:[{author:{display_name:'Jane Smith'}}]}));
     try {
         globalThis.fetch=async value=>{
@@ -78,8 +78,8 @@ test('anonymous preview returns only five real ranked papers while reporting acq
             return {ok:false,status:503};
         };
         const r=await request({idea:'learning',preview:true});
-        assert.equal(r.statusCode,200);assert.equal(r.data.preview,true);assert.equal(r.data.previewLimit,5);
-        assert.equal(r.data.papers.length,5);assert.equal(r.data.acquiredCount,8);
+        assert.equal(r.statusCode,200);assert.equal(r.data.preview,true);assert.equal(r.data.previewLimit,null);
+        assert.equal(r.data.papers.length,8);assert.equal(r.data.acquiredCount,8);
         assert.equal(r.data.sourceStatus.openalex.status,'ok');assert.equal(r.data.sourceStatus.crossref.status,'ok');
         assert.equal(r.data.incomplete,false);assert.deepEqual(r.data.failedSources,[]);
         assert.equal(r.data.continuation.query,'learning');
