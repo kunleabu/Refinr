@@ -142,3 +142,28 @@ test('explicit actions use the session dispatcher; disabled/unknown actions neve
         if(prior===undefined)delete process.env.SEARCH_BY_IDEA_SESSIONS_ENABLED;else process.env.SEARCH_BY_IDEA_SESSIONS_ENABLED=prior;
     }
 });
+
+test('GET diagnostics accept a valid matching production Supabase URL',async()=>{
+    const keys=['SUPABASE_URL','SUPABASE_PROJECT_ID','SUPABASE_ANON_KEY','SUPABASE_SERVICE_KEY','REFINR_SERVER_CHARGED_SEARCH','VERCEL_ENV'];
+    const saved=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+    try {
+        Object.assign(process.env,{
+            SUPABASE_URL:'https://fyvjsdpknqkgnkuvxzfn.supabase.co',
+            SUPABASE_PROJECT_ID:'fyvjsdpknqkgnkuvxzfn',
+            SUPABASE_ANON_KEY:'diagnostic-anon-secret',
+            SUPABASE_SERVICE_KEY:'diagnostic-service-secret',
+            REFINR_SERVER_CHARGED_SEARCH:'false',
+            VERCEL_ENV:'production'
+        });
+        const r=await request(null,'GET',{diagnostics:'1'});
+        assert.equal(r.data.ok,true);
+        assert.deepEqual(r.data.issues,[]);
+        assert.equal(r.data.supabase.urlProjectRef,'fyvjsdpknqkgnkuvxzfn');
+        assert.equal(r.data.supabase.projectIdMatchesUrl,true);
+    } finally {
+        for(const k of keys) {
+            if(saved[k]===undefined) delete process.env[k];
+            else process.env[k]=saved[k];
+        }
+    }
+});
