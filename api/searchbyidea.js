@@ -13,7 +13,7 @@ function runtimeDiagnostics(env = process.env) {
     let url = null;
     try { url = new URL(env.SUPABASE_URL); } catch {}
     const validUrl = Boolean(url && url.protocol === 'https:' && !url.username && !url.password
-        && !url.search && !url.hash && /^[a-z0-9]{20}\\.supabase\\.co$/.test(url.hostname));
+        && !url.search && !url.hash && /^[a-z0-9]{20}\.supabase\.co$/.test(url.hostname));
     const urlProjectRef = validUrl ? url.hostname.slice(0, -'.supabase.co'.length) : null;
     const configuredProjectId = typeof env.SUPABASE_PROJECT_ID === 'string' ? env.SUPABASE_PROJECT_ID.trim() : '';
     const projectIdMatchesUrl = configuredProjectId && urlProjectRef
