@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     if (!preview) {
         try { actorId = await verifyActor(req, { config: supabaseConfig(process.env, { requireServiceKey: process.env.REFINR_SERVER_CHARGED_SEARCH === 'true' }) }); }
         catch (err) {
-            if (err instanceof ResearchError) return res.status(err.status).json({error:err.code});
+            if (err instanceof ResearchError) return res.status(err.status).json({error:err.code,...(err.extra?.reason?{reason:err.extra.reason}:{})});
             return res.status(503).json({error:'AUTH_UNAVAILABLE'});
         }
     }
