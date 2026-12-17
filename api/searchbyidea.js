@@ -8,8 +8,56 @@ import { verifyActor, supabaseConfig, ResearchError } from '../lib/research/auth
 const researchHandler = createResearchHandler();
 const ANONYMOUS_PREVIEW_LIMIT = 5;
 
+function runtimeDiagnostics(env = process.env) {
+    const issues = [];
+    let url = null;
+    try { url = new URL(env.SUPABASE_URL); } catch {}
+    const validUrl = Boolean(url && url.protocol === 'https:' && !url.username && !url.password
+        && !url.search && !url.hash && /^[a-z0-9]{20}\\.supabase\\.co$/.test(url.hostname));
+    const urlProjectRef = validUrl ? url.hostname.slice(0, -'.supabase.co'.length) : null;
+    const configuredProjectId = typeof env.SUPABASE_PROJECT_ID === 'string' ? env.SUPABASE_PROJECT_ID.trim() : '';
+    const projectIdMatchesUrl = configuredProjectId && urlProjectRef
+        ? configuredProjectId === urlProjectRef : null;
+    const chargedSearch = env.REFINR_SERVER_CHARGED_SEARCH === 'true';
+
+    if (!validUrl) issues.push('SUPABASE_URL_MISSING_OR_INVALID');
+    else if (configuredProjectId && !projectIdMatchesUrl) issues.push('SUPABASE_PROJECT_ID_MISMATCH');
+    if (!env.SUPABASE_ANON_KEY) issues.push('SUPABASE_ANON_KEY_MISSING');
+    if (chargedSearch && !env.SUPABASE_SERVICE_KEY) issues.push('SUPABASE_SERVICE_KEY_MISSING');
+
+    return {
+        diagnosticsVersion: 1,
+        ok: issues.length === 0,
+        issues,
+        deployment: {
+            environment: env.VERCEL_ENV || 'unknown',
+            url: env.VERCEL_URL || null,
+            branch: env.VERCEL_GIT_COMMIT_REF || null,
+            commit: env.VERCEL_GIT_COMMIT_SHA || null
+        },
+        supabase: {
+            urlProjectRef,
+            projectIdConfigured: Boolean(configuredProjectId),
+            configuredProjectId: /^[a-z0-9]{20}$/.test(configuredProjectId) ? configuredProjectId : null,
+            configuredProjectIdFormatValid: !configuredProjectId || /^[a-z0-9]{20}$/.test(configuredProjectId),
+            projectIdMatchesUrl,
+            anonKeyPresent: Boolean(env.SUPABASE_ANON_KEY),
+            serviceKeyPresent: Boolean(env.SUPABASE_SERVICE_KEY)
+        },
+        features: {
+            serverChargedSearch: chargedSearch,
+            researchSessionsEnabled: env.SEARCH_BY_IDEA_SESSIONS_ENABLED === 'true'
+                && env.VERCEL_ENV !== 'production'
+                && !(env.NODE_ENV === 'production' && !env.VERCEL_ENV)
+        }
+    };
+}
+
 export default async function handler(req, res) {
-    if (req.method === 'GET') return res.status(200).json({serverChargedSearch:process.env.REFINR_SERVER_CHARGED_SEARCH === 'true'});
+    if (req.method === 'GET') {
+        if (req.query?.diagnostics === '1') return res.status(200).json(runtimeDiagnostics());
+        return res.status(200).json({serverChargedSearch:process.env.REFINR_SERVER_CHARGED_SEARCH === 'true'});
+    }
     if (req.method !== 'POST') return res.status(405).json({error:'Method not allowed'});
     if (Object.hasOwn(req.body || {}, 'action')) return researchHandler(req, res);
     const { idea, format='Harvard', yearFrom, yearTo, continuation, preview=false } = req.body || {};
