@@ -18,7 +18,7 @@ export default async function handler(req, res) {
     // Credit authorization still needs to be consolidated into a server-side transaction.
     let actorId = null;
     if (!preview) {
-        try { actorId = await verifyActor(req, { config: supabaseConfig() }); }
+        try { actorId = await verifyActor(req, { config: supabaseConfig(process.env, { requireServiceKey: process.env.REFINR_SERVER_CHARGED_SEARCH === 'true' }) }); }
         catch (err) {
             if (err instanceof ResearchError) return res.status(err.status).json({error:err.code});
             return res.status(503).json({error:'AUTH_UNAVAILABLE'});
