@@ -6,10 +6,47 @@ import handler from '../api/searchbyidea.js';
 const originalFetch=globalThis.fetch;
 const oa={id:'https://openalex.org/W1',doi:'https://doi.org/10.1234/test',title:'Learning in schools',publication_year:2020,authorships:[{author:{display_name:'Jane Smith'}}]};
 const cr={DOI:'10.1234/test',title:['Learning in schools'],issued:{'date-parts':[[2020]]},author:[{given:'Jane',family:'Smith'}],publisher:'Press'};
-async function request(body,method='POST') {
+async function request(body,method='POST',query={}) {
     const res={statusCode:200,status(code){this.statusCode=code;return this;},json(data){this.data=data;return this;}};
-    await handler({method,body},res);return res;
+    await handler({method,body,query},res);return res;
 }
+test('GET diagnostics identify Supabase project mismatches without exposing secrets',async()=>{
+    const keys=['SUPABASE_URL','SUPABASE_PROJECT_ID','SUPABASE_ANON_KEY','SUPABASE_SERVICE_KEY','REFINR_SERVER_CHARGED_SEARCH','SEARCH_BY_IDEA_SESSIONS_ENABLED','VERCEL_ENV','VERCEL_URL','VERCEL_GIT_COMMIT_REF','VERCEL_GIT_COMMIT_SHA'];
+    const saved=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+    try {
+        Object.assign(process.env,{
+            SUPABASE_URL:'https://rqwtphusjztwtlbmkmgf.supabase.co',
+            SUPABASE_PROJECT_ID:'fyvjsdpknqkgnkuvxzfn',
+            SUPABASE_ANON_KEY:'diagnostic-anon-secret',
+            SUPABASE_SERVICE_KEY:'diagnostic-service-secret',
+            REFINR_SERVER_CHARGED_SEARCH:'false',
+            SEARCH_BY_IDEA_SESSIONS_ENABLED:'true',
+            VERCEL_ENV:'production',
+            VERCEL_URL:'refinr-murex.vercel.app',
+            VERCEL_GIT_COMMIT_REF:'main',
+            VERCEL_GIT_COMMIT_SHA:'abcdef1234567890'
+        });
+        const r=await request(null,'GET',{diagnostics:'1'});
+        assert.equal(r.statusCode,200);
+        assert.equal(r.data.ok,false);
+        assert.deepEqual(r.data.issues,['SUPABASE_PROJECT_ID_MISMATCH']);
+        assert.equal(r.data.supabase.urlProjectRef,'rqwtphusjztwtlbmkmgf');
+        assert.equal(r.data.supabase.configuredProjectId,'fyvjsdpknqkgnkuvxzfn');
+        assert.equal(r.data.supabase.projectIdMatchesUrl,false);
+        assert.equal(r.data.supabase.anonKeyPresent,true);
+        assert.equal(r.data.supabase.serviceKeyPresent,true);
+        assert.equal(r.data.deployment.environment,'production');
+        const serialized=JSON.stringify(r.data);
+        assert.ok(!serialized.includes('diagnostic-anon-secret'));
+        assert.ok(!serialized.includes('diagnostic-service-secret'));
+    } finally {
+        for(const k of keys) {
+            if(saved[k]===undefined) delete process.env[k];
+            else process.env[k]=saved[k];
+        }
+    }
+});
+
 test('API preserves response contract, stable IDs, style selection and real citeproc formatting',async()=>{
     const urls=[];
     globalThis.fetch=async value=>{
